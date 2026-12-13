@@ -53,6 +53,16 @@ class TestBuildWordOffsetXPath(unittest.TestCase):
             self.parser._build_word_offset_xpath(span, span, False, span.text, 7, 4))
 
 
+class TestAdvanceCollapsedChars(unittest.TestCase):
+    def test_counts_whitespace_runs_once(self):
+        text = "Alpha\n   beta    gamma"
+        idx = EbookParser._advance_collapsed_chars(text, 0, len("Alpha beta "))
+        self.assertEqual(text[idx:], "gamma")
+
+    def test_stops_at_end(self):
+        self.assertEqual(EbookParser._advance_collapsed_chars("abc", 1, 10), 3)
+
+
 class TestKoSyncWordLevelRefinement(unittest.TestCase):
     BLOCK = "/body/DocFragment[11]/body/div/p[10].0"
 

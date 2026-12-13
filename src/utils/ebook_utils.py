@@ -2186,6 +2186,21 @@ class EbookParser:
         clean_xpath = re.sub(r'(?:/text\(\)(?:\[\d+\])?)?\.\d+$', '', relative_path)
         return clean_xpath, offset
 
+    @staticmethod
+    def _advance_collapsed_chars(text: str, start: int, count: int) -> int:
+        """Index in ``text`` reached after ``count`` characters from ``start``,
+        counting each whitespace run as one character (crengine's coordinates)."""
+        i, n, prev_space = start, 0, False
+        while i < len(text) and n < count:
+            is_space = text[i].isspace()
+            if not (is_space and prev_space):
+                n += 1
+            prev_space = is_space
+            i += 1
+        while prev_space and i < len(text) and text[i].isspace():
+            i += 1  # the rest of a collapsed run is the same character
+        return i
+
     def _resolve_xpath_target_node(self, filename, spine_map, reported_spine_index, clean_xpath):
         """
         Resolve the XPath against the reported DocFragment first, then against
@@ -2526,6 +2541,14 @@ class EbookParser:
                         continue
 
                     local_offset = local_start_index
+                    if target_offset > 0:
+                        # The anchor only matched by prefix because whitespace differs
+                        # (e.g. line breaks inside the paragraph). KOReader counts the
+                        # offset with whitespace runs collapsed, so step through the
+                        # chapter text the same way instead of dropping the offset.
+                        local_offset = self._advance_collapsed_chars(
+                            bs4_chapter_text, local_start_index,
+                            min(target_offset, len(clean_anchor)))
                     if chapter_len > 0:
                         local_offset = min(local_offset, chapter_len)
                     global_offset = min(full_len, chapter_base + local_offset)
