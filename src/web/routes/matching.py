@@ -204,6 +204,9 @@ def match():
                     item_details = None
                 metadata = (item_details or {}).get('media', {}).get('metadata', {})
                 ebook_only_title = (metadata.get('title') or '').strip() or None
+            if not ebook_only_title:
+                # A caller that knows the book's name (e.g. from its catalogue) may pass it.
+                ebook_only_title = (web.request.form.get('ebook_display_name') or '').strip() or None
             if not ebook_only_title and selected_filename and not ebook_source:
                 # A local EPUB: name the link after the book, not its file name.
                 try:
