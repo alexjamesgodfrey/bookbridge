@@ -301,8 +301,13 @@ class KoSyncSyncClient(SyncClient):
                 return None
             if f"{m.group(1)}.0" != block_xpath:
                 return None
-            resolved = self.ebook_parser.resolve_xpath_to_index(epub, word_xpath)
-            if resolved is None or abs(int(resolved) - int(target)) > self.WORD_LEVEL_MAX_ERROR_CHARS:
+            # resolve_xpath_to_index answers at block granularity (it ignores the
+            # character offset), so check block start + offset against the target.
+            block_start = self.ebook_parser.resolve_xpath_to_index(epub, block_xpath)
+            if block_start is None:
+                return None
+            expected = int(target) - int(block_start)
+            if expected < 0 or abs(int(m.group(2)) - expected) > self.WORD_LEVEL_MAX_ERROR_CHARS:
                 return None
             return word_xpath
         except Exception as exc:

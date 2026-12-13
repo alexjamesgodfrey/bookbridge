@@ -56,10 +56,11 @@ class TestBuildWordOffsetXPath(unittest.TestCase):
 class TestKoSyncWordLevelRefinement(unittest.TestCase):
     BLOCK = "/body/DocFragment[11]/body/div/p[10].0"
 
-    def _client(self, word_xpath, resolved):
+    def _client(self, word_xpath, block_start):
+        """block_start: what the parser resolves the block anchor to (block granularity)."""
         parser = MagicMock()
         parser.get_perfect_ko_xpath.return_value = word_xpath
-        parser.resolve_xpath_to_index.return_value = resolved
+        parser.resolve_xpath_to_index.return_value = block_start
         client = KoSyncSyncClient.__new__(KoSyncSyncClient)
         client.ebook_parser = parser
         return client
@@ -70,20 +71,22 @@ class TestKoSyncWordLevelRefinement(unittest.TestCase):
 
     def test_accepts_offset_inside_the_same_block(self):
         word = "/body/DocFragment[11]/body/div/p[10]/text().1104"
-        self.assertEqual(self._refine(self._client(word, 5010)), word)
+        # block starts at 3900, target 5000 -> expected offset 1100, word snapped to 1104
+        self.assertEqual(self._refine(self._client(word, 3900)), word)
 
     def test_rejects_pointer_in_a_different_block(self):
         word = "/body/DocFragment[11]/body/div/p[11]/text().40"
-        self.assertIsNone(self._refine(self._client(word, 5000)))
+        self.assertIsNone(self._refine(self._client(word, 4960)))
 
     def test_rejects_indexed_text_nodes(self):
         word = "/body/DocFragment[11]/body/div/p[10]/text()[2].40"
-        self.assertIsNone(self._refine(self._client(word, 5000)))
+        self.assertIsNone(self._refine(self._client(word, 4960)))
 
-    def test_rejects_pointer_that_does_not_round_trip(self):
+    def test_rejects_offset_inconsistent_with_block_start(self):
         word = "/body/DocFragment[11]/body/div/p[10]/text().1104"
-        self.assertIsNone(self._refine(self._client(word, 5000 + 200)))
-        self.assertIsNone(self._refine(self._client(word, None)))
+        self.assertIsNone(self._refine(self._client(word, 3600)))   # expected 1400
+        self.assertIsNone(self._refine(self._client(word, 5100)))   # target before block
+        self.assertIsNone(self._refine(self._client(word, None)))   # block unresolvable
 
     def test_rejects_offset_zero(self):
         word = "/body/DocFragment[11]/body/div/p[10]/text().0"
