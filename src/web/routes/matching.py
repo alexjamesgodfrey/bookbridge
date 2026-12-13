@@ -204,6 +204,14 @@ def match():
                     item_details = None
                 metadata = (item_details or {}).get('media', {}).get('metadata', {})
                 ebook_only_title = (metadata.get('title') or '').strip() or None
+            if not ebook_only_title and selected_filename and not ebook_source:
+                # A local EPUB: name the link after the book, not its file name.
+                try:
+                    local_path = web.container.ebook_parser().resolve_book_path(selected_filename)
+                    ebook_only_title = (web.read_local_ebook_metadata(local_path)[0] or '').strip() or None
+                except Exception as e:
+                    web.logger.debug("Match: no title from local EPUB '%s': %s",
+                                     web.sanitize_log_data(selected_filename), e)
             if not ebook_only_title:
                 ebook_only_title = (
                     web.Path(selected_filename).stem

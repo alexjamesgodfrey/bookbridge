@@ -719,6 +719,25 @@ class TestMatchPathsRegression(unittest.TestCase):
         )
         self.mock_container.mock_booklore_client.add_to_shelf.assert_not_called()
 
+    @patch("src.web_server.get_kosync_id_for_ebook", return_value="feedfacefeedfacefeedfacefeedface")
+    def test_match_route_local_ebook_only_takes_title_from_the_epub(self, _mock_kosync):
+        with patch("src.web_server.read_local_ebook_metadata", return_value=("A Modest Proposal", "Jonathan Swift")):
+            response = self.client.post("/match", data={"ebook_filename": "calibre-10.epub"})
+
+        self.assertEqual(response.status_code, 302)
+        saved_book = self.mock_container.mock_database_service.save_book.call_args[0][0]
+        self.assertEqual(saved_book.sync_mode, "ebook_only")
+        self.assertEqual(saved_book.abs_title, "A Modest Proposal")
+
+    @patch("src.web_server.get_kosync_id_for_ebook", return_value="feedfacefeedfacefeedfacefeedfac0")
+    def test_match_route_local_ebook_only_without_epub_title_uses_file_name(self, _mock_kosync):
+        with patch("src.web_server.read_local_ebook_metadata", return_value=("", "")):
+            response = self.client.post("/match", data={"ebook_filename": "Some Book.epub"})
+
+        self.assertEqual(response.status_code, 302)
+        saved_book = self.mock_container.mock_database_service.save_book.call_args[0][0]
+        self.assertEqual(saved_book.abs_title, "Some Book")
+
     def test_match_route_rejects_ebook_only_without_text_source(self):
         response = self.client.post("/match", data={})
         self.assertEqual(response.status_code, 400)
